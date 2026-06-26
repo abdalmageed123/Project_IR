@@ -1,0 +1,6 @@
+models/
+data/
+*.pkl
+*.npz
+*.npy
+*.bin

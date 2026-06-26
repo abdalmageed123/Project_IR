@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>IR System Interface</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    background: #f5f6f8;
+    color: #222;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  h2 { font-size: 17px; margin: 0 0 12px; color: #333; }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .tab-btn {
+    padding: 8px 16px;
+    border: 1px solid #ccc;
+    background: #fff;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+    font-size: 14px;
+  }
+  .tab-btn.active {
+    background: #2d6cdf;
+    color: #fff;
+    border-color: #2d6cdf;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 160px;
+  }
+  .field label {
+    font-size: 12px;
+    color: #555;
+  }
+  select, input[type=text], input[type=number] {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  input[type=text] { min-width: 260px; }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  button.run-btn {
+    background: #2d6cdf;
+    color: #fff;
+    border: none;
+    padding: 9px 22px;
+    border-radius: 5px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  button.run-btn:hover { background: #1f54b8; }
+  button.run-btn:disabled { background: #9bb6e8; cursor: not-allowed; }
+
+  .params-box {
+    display: flex;
+    gap: 12px;
+    background: #f0f4fb;
+    border: 1px dashed #b9cdf2;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+  .params-box.hidden { display: none; }
+
+  .query-trace {
+    display: grid;
+    grid-template-columns: 140px 1fr;
+    row-gap: 6px;
+    column-gap: 10px;
+    font-size: 13px;
+    margin-bottom: 14px;
+    background: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .query-trace .k { color: #777; font-weight: 600; }
+  .query-trace .v { color: #111; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    border: 1px solid #e3e3e3;
+    padding: 6px 8px;
+    text-align: right;
+  }
+  th { background: #f0f0f0; }
+  tr:nth-child(even) { background: #fafafa; }
+
+  .status-msg {
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  .status-msg.error { color: #c0392b; }
+  .status-msg.ok { color: #1e7d34; }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .metric-box {
+    background: #f0f4fb;
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+  }
+  .metric-box .val { font-size: 20px; font-weight: 700; color: #2d6cdf; }
+  .metric-box .lbl { font-size: 12px; color: #555; margin-top: 4px; }
+
+  .config-note {
+    font-size: 12px;
+    color: #888;
+    margin-top: 10px;
+  }
+  code { background: #eee; padding: 1px 5px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<h1>نظام استرجاع المعلومات — واجهة الاختبار</h1>
+<div class="config-note">
+ عنوان API الحالي: <code id="api-base-label">نفس عنوان الصفحة الحالية</code>
+  <a href="#" id="edit-api-base" style="margin-right:10px;">تغيير</a>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="search">البحث / Retrieval</button>
+  <button class="tab-btn" data-tab="evaluation">التقييم / Evaluation</button>
+</div>
+
+<!-- ======================= تبويب البحث ======================= -->
+<div class="tab-panel active" id="tab-search">
+
+  <div class="card">
+    <h2>إعدادات الاستعلام</h2>
+
+    <div class="row">
+      <div class="field">
+        <label>Dataset</label>
+        <select id="dataset-select">
+          <option value="dataset1">Dataset 1</option>
+          <option value="dataset2">Dataset 2</option>
+        </select>
+      </div>
+
+      <div class="field" style="flex:1;">
+        <label>Query</label>
+        <input type="text" id="query-input" placeholder="اكتب الاستعلام هنا...">
+      </div>
+
+      <div class="field">
+        <label>Top K</label>
+        <input type="number" id="topk-input" value="10" min="1" max="100">
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label>Retrieval Model</label>
+        <select id="model-select">
+          <option value="bm25">BM25</option>
+          <option value="tfidf">TF-IDF</option>
+          <option value="embedding">Embedding</option>
+          <option value="serial">Hybrid Serial</option>
+          <option value="parallel">Hybrid Parallel</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>نمط التنفيذ</label>
+        <select id="mode-select">
+          <option value="basic">Basic Only</option>
+          <option value="full">Basic + Additional Features</option>
+        </select>
+      </div>
+
+      <div class="field" id="faiss-field" style="display:none;">
+        <label class="checkbox-row">
+          <input type="checkbox" id="use-faiss-check">
+          استخدام FAISS (للـ Embedding)
+        </label>
+      </div>
+    </div>
+
+    <!-- باراميترات BM25 - تظهر بس لما النموذج المختار = bm25 -->
+    <div class="params-box hidden" id="bm25-params">
+      <div class="field">
+        <label>k1 (تشبع تكرار الكلمة)</label>
+        <input type="number" id="k1-input" value="1.5" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label>b (تأثير طول الوثيقة)</label>
+        <input type="number" id="b-input" value="0.75" step="0.05" min="0" max="1">
+      </div>
+      <div class="field" style="justify-content:center;">
+        <span style="font-size:12px;color:#555;">
+          القيم الافتراضية k1=1.5, b=0.75 شائعة بأدبيات BM25 (Robertson &amp; Zaragoza)
+          ويمكن تعديلها هنا لمراقبة أثرها مباشرة على نتائج كل استعلام.
+        </span>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <button class="run-btn" id="search-btn">تنفيذ البحث</button>
+    </div>
+
+    <div class="status-msg" id="search-status"></div>
+  </div>
+
+  <!-- مسار معالجة الاستعلام -->
+  <div class="card" id="query-trace-card" style="display:none;">
+    <h2>مسار معالجة الاستعلام</h2>
+    <div class="query-trace">
+      <span class="k">Original Query</span><span class="v" id="trace-original">—</span>
+      <span class="k">Processed Query</span><span class="v" id="trace-processed">—</span>
+      <span class="k">Corrected Query</span><span class="v" id="trace-corrected">—</span>
+      <span class="k">Suggested Query</span><span class="v" id="trace-suggested">—</span>
+    </div>
+  </div>
+
+  <!-- نتائج البحث -->
+  <div class="card" id="results-card" style="display:none;">
+    <h2>النتائج المسترجعة</h2>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Doc ID</th><th>Score</th><th>معاينة الوثيقة</th></tr>
+      </thead>
+      <tbody id="results-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<!-- ======================= تبويب التقييم ======================= -->
+<div class="tab-panel" id="tab-evaluation">
+
+  <div class="card">
+    <h2>إعدادات التقييم</h2>
+
+    <div class="row">
+      <div class="field">
+        <label>Retrieval Model</label>
+        <select id="eval-model-select">
+          <option value="bm25">BM25</option>
+          <option value="tfidf">TF-IDF</option>
+          <option value="embedding">Embedding</option>
+          <option value="serial">Hybrid Serial</option>
+          <option value="parallel">Hybrid Parallel</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>نمط التنفيذ</label>
+        <select id="eval-mode-select">
+          <option value="basic">Basic Only</option>
+          <option value="full">Basic + Additional Features</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>عدد الاستعلامات</label>
+        <input type="number" id="eval-max-queries" value="43" min="1">
+      </div>
+
+      <div class="field">
+        <label>Top K</label>
+        <input type="number" id="eval-topk-input" value="10" min="1" max="100">
+      </div>
+    </div>
+
+    <div class="params-box hidden" id="eval-bm25-params">
+      <div class="field">
+        <label>k1</label>
+        <input type="number" id="eval-k1-input" value="1.5" step="0.1" min="0">
+      </div>
+      <div class="field">
+        <label>b</label>
+        <input type="number" id="eval-b-input" value="0.75" step="0.05" min="0" max="1">
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
+      <button class="run-btn" id="evaluate-btn">تشغيل التقييم</button>
+    </div>
+
+    <div class="status-msg" id="eval-status"></div>
+  </div>
+
+  <div class="card" id="metrics-card" style="display:none;">
+    <h2>نتائج التقييم</h2>
+    <div class="metrics-grid">
+      <div class="metric-box"><div class="val" id="metric-p10">—</div><div class="lbl">Precision@10</div></div>
+      <div class="metric-box"><div class="val" id="metric-recall">—</div><div class="lbl">Recall</div></div>
+      <div class="metric-box"><div class="val" id="metric-map">—</div><div class="lbl">MAP</div></div>
+      <div class="metric-box"><div class="val" id="metric-ndcg">—</div><div class="lbl">nDCG</div></div>
+      <div class="metric-box"><div class="val" id="metric-time">—</div><div class="lbl">Time (s)</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let API_BASE = window.location.origin;
+document.getElementById("api-base-label").textContent = API_BASE;
+
+// ---------- التبديل بين التبويبات ----------
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// ---------- تغيير عنوان API ----------
+document.getElementById("edit-api-base").addEventListener("click", (e) => {
+  e.preventDefault();
+  const newBase = prompt("أدخلي عنوان API:", API_BASE);
+  if (newBase) {
+    API_BASE = newBase.trim();
+    document.getElementById("api-base-label").textContent = API_BASE;
+  }
+});
+
+// ---------- إظهار/إخفاء باراميترات BM25 حسب النموذج المختار ----------
+function toggleBm25Params(modelSelectId, paramsBoxId) {
+  const model = document.getElementById(modelSelectId).value;
+  const box = document.getElementById(paramsBoxId);
+  if (model === "bm25") box.classList.remove("hidden");
+  else box.classList.add("hidden");
+}
+
+document.getElementById("model-select").addEventListener("change", () => {
+  toggleBm25Params("model-select", "bm25-params");
+  const model = document.getElementById("model-select").value;
+  document.getElementById("faiss-field").style.display =
+    (model === "embedding") ? "flex" : "none";
+});
+
+document.getElementById("eval-model-select").addEventListener("change", () => {
+  toggleBm25Params("eval-model-select", "eval-bm25-params");
+});
+
+// تهيئة أولية
+toggleBm25Params("model-select", "bm25-params");
+toggleBm25Params("eval-model-select", "eval-bm25-params");
+
+// ---------- تنفيذ البحث ----------
+document.getElementById("search-btn").addEventListener("click", async () => {
+  const query = document.getElementById("query-input").value.trim();
+  const statusEl = document.getElementById("search-status");
+  statusEl.className = "status-msg";
+  statusEl.textContent = "";
+
+  if (!query) {
+    statusEl.className = "status-msg error";
+    statusEl.textContent = "الرجاء إدخال استعلام أولاً.";
+    return;
+  }
+
+  const model = document.getElementById("model-select").value;
+  const topK = parseInt(document.getElementById("topk-input").value) || 10;
+  const useFeatures = document.getElementById("mode-select").value === "full";
+  const useFaiss = document.getElementById("use-faiss-check").checked;
+  const k1 = parseFloat(document.getElementById("k1-input").value);
+  const b = parseFloat(document.getElementById("b-input").value);
+  const dataset = document.getElementById("dataset-select").value;
+
+  const payload = {
+    query: query,
+    model: model,
+    top_k: topK,
+    use_faiss: useFaiss,
+    use_features: useFeatures,
+    k1: k1,
+    b: b
+    // ملاحظة: حقل dataset غير مستخدم حالياً من السيرفر (الكود الحالي
+    // يقرأ من PROJECT_PATH ثابت) - يبقى هنا تجهيزاً لدعم تعدد الداتاسيتس
+    // عند تفعيله في api_gateway.py
+  };
+
+  const btn = document.getElementById("search-btn");
+  btn.disabled = true;
+  statusEl.textContent = "جارٍ التنفيذ...";
+  // احفظ آخر payload لاستخدامه في حالات fallback في الواجهة
+  window.lastSearchPayload = Object.assign({}, payload);
+
+  try {
+    const res = await fetch(`${API_BASE}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    renderSearchResults(data);
+    statusEl.className = "status-msg ok";
+    statusEl.textContent = `تم الاسترجاع: ${data.results ? data.results.length : 0} نتيجة.`;
+
+  } catch (err) {
+    statusEl.className = "status-msg error";
+    statusEl.textContent = "فشل الاتصال بالخدمة: " + err.message +
+      ` (تأكدي أن api_gateway شغّال على ${API_BASE})`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderSearchResults(data) {
+  // مسار معالجة الاستعلام
+  document.getElementById("query-trace-card").style.display = "block";
+  document.getElementById("trace-original").textContent = data.original_query ?? "—";
+  document.getElementById("trace-processed").textContent = data.processed_query ?? "—";
+
+  const refinement = data.refinement_details || {};
+  document.getElementById("trace-corrected").textContent = refinement.corrected_query ?? "—";
+  document.getElementById("trace-suggested").textContent = refinement.suggested_query ?? "—";
+
+  // النتائج
+  const tbody = document.getElementById("results-body");
+  tbody.innerHTML = "";
+  const results = data.results || [];
+
+  // في حال أن المستخدم اختار نموذج الـ Embedding ولم تُرجع الخدمة نتائج
+  // (غالباً لكون الاستعلام خارج مفردات النموذج)، نجرب بديل BM25 تلقائياً
+  if (results.length === 0 && data.model === "embedding" && !data.fallback_from) {
+    const statusEl = document.getElementById("search-status");
+    statusEl.className = "status-msg";
+    statusEl.textContent = "لم تُرجع Embedding نتائج؛ يجري تجربة BM25 كخطة بديلة...";
+
+    const fallbackPayload = Object.assign({}, window.lastSearchPayload || {});
+    fallbackPayload.model = "bm25";
+    fallbackPayload.use_faiss = false;
+
+    fetch(`${API_BASE}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fallbackPayload)
+    })
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(fdata => {
+        // أضف علامة تبين أن هذه نتيجة بديلة
+        fdata.fallback_from = data.model;
+        renderSearchResults(fdata);
+      })
+      .catch(err => {
+        statusEl.className = "status-msg error";
+        statusEl.textContent = "فشل تجربة البديل: " + err.message;
+      });
+
+    return;
+  }
+
+  results.forEach((item, idx) => {
+    const tr = document.createElement("tr");
+
+    const docText = item.document
+      ? (typeof item.document === "string"
+          ? item.document
+          : (item.document.title || item.document.text || JSON.stringify(item.document)))
+      : "—";
+
+    const preview = (docText && docText.length > 160)
+      ? docText.slice(0, 160) + "…"
+      : docText;
+
+    tr.innerHTML = `
+      <td>${idx + 1}</td>
+      <td>${item.doc_id ?? "—"}</td>
+      <td>${item.score !== undefined && item.score !== null ? item.score.toFixed(4) : "—"}</td>
+      <td style="text-align:left;direction:ltr;">${preview ?? "—"}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById("results-card").style.display = "block";
+
+  // إذا كانت النتيجة جاءت كـ fallback من embedding، نظهر ملاحظة للمستخدم
+  if (data.fallback_from) {
+    const statusEl = document.getElementById("search-status");
+    statusEl.className = "status-msg ok";
+    statusEl.textContent = `تم عرض نتائج BM25 كبديل عن ${data.fallback_from}.`;
+  }
+}
+
+// ---------- تشغيل التقييم ----------
+document.getElementById("evaluate-btn").addEventListener("click", async () => {
+  const statusEl = document.getElementById("eval-status");
+  statusEl.className = "status-msg";
+  statusEl.textContent = "جارٍ تشغيل التقييم، قد يستغرق بعض الوقت حسب عدد الاستعلامات...";
+
+  const model = document.getElementById("eval-model-select").value;
+  const useFeatures = document.getElementById("eval-mode-select").value === "full";
+  const maxQueries = parseInt(document.getElementById("eval-max-queries").value) || 43;
+  const topK = parseInt(document.getElementById("eval-topk-input").value) || 10;
+  const k1 = parseFloat(document.getElementById("eval-k1-input").value);
+  const b = parseFloat(document.getElementById("eval-b-input").value);
+
+  const payload = {
+    model: model,
+    top_k: topK,
+    use_faiss: false,
+    use_features: useFeatures,
+    max_queries: maxQueries,
+    k1: k1,
+    b: b
+  };
+
+  const btn = document.getElementById("evaluate-btn");
+  btn.disabled = true;
+
+  try {
+    const res = await fetch(`${API_BASE}/evaluate_model`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    renderMetrics(data);
+    statusEl.className = "status-msg ok";
+    statusEl.textContent = `تم تقييم ${data.evaluated_queries} استعلام بنجاح.`;
+
+  } catch (err) {
+    statusEl.className = "status-msg error";
+    statusEl.textContent = "فشل تشغيل التقييم: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderMetrics(data) {
+  document.getElementById("metrics-card").style.display = "block";
+  document.getElementById("metric-p10").textContent =
+    data["Precision@10"] !== undefined ? data["Precision@10"].toFixed(4) : "—";
+  document.getElementById("metric-recall").textContent =
+    data["Recall"] !== undefined ? data["Recall"].toFixed(4) : "—";
+  document.getElementById("metric-map").textContent =
+    data["MAP"] !== undefined ? data["MAP"].toFixed(4) : "—";
+  document.getElementById("metric-ndcg").textContent =
+    data["nDCG"] !== undefined ? data["nDCG"].toFixed(4) : "—";
+  document.getElementById("metric-time").textContent =
+    data["time_seconds"] !== undefined ? data["time_seconds"].toFixed(2) : "—";
+}
+</script>
+
+</body>
+</html>
